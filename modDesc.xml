@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<modDesc descVersion="111">
+    <author>Derwen Modding</author>
+    <version>0.1.7.23</version>
+
+    <title>
+        <en>Traffic Courtesy</en>
+    </title>
+
+    <description>
+        <en><![CDATA[Improves AI traffic behaviour on shared single-track traffic splines. Oncoming traffic slows and pulls toward its own left side, then returns after the player has passed. Visuals and traffic collision geometry move together.
+
+Optional accident records: choose a Minimum Accident Speed in Game Settings. Contacts below the selected signed closing speed are ignored; Off disables records. The setting is saved with your game. Records impacts involving your driven vehicle/implements and NPC traffic, parked vehicles, AI-operated vehicles, trailers and implements. Own attached equipment is excluded. Compatible ADS vehicles receive component damage and optional collision faults; ADS owns repairs and persistence. No wrecks or direct charges. Single-player only.]]></en>
+    </description>
+    <iconFilename>icon_trafficCourtesy.dds</iconFilename>
+    <multiplayer supported="false"/>
+
+    <extraSourceFiles>
+        <sourceFile filename="scripts/TrafficCourtesy.lua"/>
+        <sourceFile filename="scripts/TrafficIncidents.lua"/>
+        <sourceFile filename="scripts/TrafficIncidentSettings.lua"/>
+    </extraSourceFiles>
+</modDesc>
