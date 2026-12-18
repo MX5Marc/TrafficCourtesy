@@ -263,3 +263,53 @@ calibration. Static checks and mocked logic tests do not prove game behaviour.
 
 TrafficCollisionPhysics was used as a technical reference for the detection
 approach. Its wreck system and direct financial charge are not included.
+
+
+Static collision exclusions
+
+In Game Settings, open Manage collision exclusions below Minimum Accident
+Speed. Choose Add exclusion, select the recent static incident by name, ID
+and game time, and confirm Ignore this object. To restore detection, choose
+Remove exclusion and confirm the rule. Changes apply immediately and are saved
+to trafficCourtesyExclusions.xml. The entry describes a collider by its node
+name and hierarchy. Prior incidents and insurance claims remain in the record.
+
+For manual editing, run drTCObjects after a false static-object incident. In
+log.txt, copy the
+<exclude ... /> element from the EXCLUDE line for that incident. Create
+trafficCourtesyExclusions.xml in that savegame folder and paste the element
+inside the root element. Keep one root and add further exclusions inside it.
+
+<?xml version="1.0" encoding="utf-8"?>
+<trafficCourtesyExclusions>
+    <exclude node="exampleFloorCollider" />
+</trafficCourtesyExclusions>
+
+Use exact, case-sensitive collision-node names. A node-only rule applies to
+every static collider with that name in the save. Keep the optional hierarchy
+from drTCObjects to narrow the match to the logged sequence of names. Objects
+with identical names and hierarchies still share a rule. Close and reload the
+save after editing the file. Remove the entry and reload to restore detection.
+
+The file is optional. Matching static contacts produce no new Traffic Courtesy
+incidents, ADS collision damage or RFA claims from Traffic Courtesy. The object
+remains solid and earlier incidents and claims are retained. Use this feature
+with single-player incident detection.
+
+With Realistic Farm Administration (RFA), an excluded static collider can
+also dismiss a linked third-party liability assessment. For a final decision
+request a claim review in RFA. Only the amount the farm paid towards that
+liability can be refunded. The original incident and any separate own-damage
+decision are retained. An older claim needs enough saved information to
+identify a single collider.
+
+Development checks
+
+From the Traffic Courtesy repository run these with Lua 5.4 or Lua 5.1.
+    lua tests/test_static_exclusions.lua
+    lua tests/test_ads_collision.lua
+For the provider check pass the local trusted ADS 0.13.1.0 source directory
+as the first argument to test_ads_collision.lua. The default uses simulated
+records. The tests include intentional provider failures. Check the final
+pass message and process exit code. The game still needs to verify the native
+settings row, keyboard and gamepad focus, collision geometry and save reload.

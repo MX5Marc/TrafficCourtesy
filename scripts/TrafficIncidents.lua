@@ -119,6 +119,8 @@ function TI:loadMap()
     self.minimumSpeedKph = 0
     self.enabled = false -- compatibility mirror for APIs and diagnostics
     self.settingsLoaded = false
+    self.staticExclusions = {}
+    self.staticExclusionEntries = {}
     self.history = {}
     self.nextId = 1
     self.clock = 0
@@ -137,6 +139,8 @@ end
 function TI:deleteMap()
     self.loaded = false
     self.settingsLoaded = false
+    self.staticExclusions = {}
+    self.staticExclusionEntries = {}
     self:removeSettingsRow()
     self:resetTracking()
     self:resetPedestrians()
@@ -188,6 +192,7 @@ function TI:getApiVersion()
 end
 
 function TI:getIncidentHistory()
+    if self.loaded then self:loadSettings() end
     return self.history
 end
 
@@ -453,6 +458,78 @@ function TI:rollADSBreakdowns(vehicle, longitudinal, severity)
     return table.concat(encoded,";"),selected[1],#selected
 end
 
+-- The public API reports detached component and fault changes. Keep the
+-- existing incident fields and encoding used by claim consumers.
+local function applyPublicADSImpact(components, vehicle, longitudinal, severity)
+    if vehicle == nil or vehicle.isServer ~= true then return 0 end
+    local zone = (longitudinal == "FRONT" or longitudinal == "REAR") and longitudinal or "SIDE"
+    local ok, result = pcall(components.applyCollisionImpact, vehicle, { zone=zone, severity=severity })
+    if not ok then
+        log("ADS collision API failed: %s", tostring(result))
+        return 0
+    end
+    if type(result) ~= "table" or result.applied ~= true
+        or type(result.components) ~= "table" or type(result.faults) ~= "table" then return 0 end
+
+    local damage, seen, systems, conditionDeltas, stressDeltas = 0, {}, {}, {}, {}
+    for _, change in ipairs(result.components) do
+        if type(change) ~= "table" or type(change.id) ~= "string"
+            or type(change.resourceBefore) ~= "number" or type(change.resourceAfter) ~= "number" then return 0 end
+        local amount = change.resourceBefore - change.resourceAfter
+        local id = change.id
+        damage = damage + amount
+        conditionDeltas[#conditionDeltas+1] = string.format("%s=%.6f", id, amount)
+        stressDeltas[#stressDeltas+1] = string.format("%s=0.000000", id)
+        local systemId
+        if type(components.getComponentDefinition) == "function" then
+            local found, definition = pcall(components.getComponentDefinition, id, vehicle)
+            if found and type(definition) == "table" then systemId = definition.systemId end
+        end
+        if systemId ~= nil and not seen[systemId] then
+            seen[systemId] = true
+            systems[#systems+1] = "ads_spec_system_" .. systemId
+        end
+    end
+
+    local breakdowns = {}
+    for _, change in ipairs(result.faults) do
+        if type(change) ~= "table" or type(change.id) ~= "string" or type(change.progressAfter) ~= "number" then return 0 end
+        breakdowns[#breakdowns+1] = string.format("%s:progress=%.3f", change.id, change.progressAfter)
+    end
+    local first = result.faults[1]
+    return damage,
+        #systems > 0 and table.concat(systems, ",") or nil,
+        #conditionDeltas > 0 and table.concat(conditionDeltas, ";") or nil,
+        #stressDeltas > 0 and table.concat(stressDeltas, ";") or nil,
+        #breakdowns > 0 and table.concat(breakdowns, ";") or nil,
+        first ~= nil and { id=first.id, progress=first.progressAfter } or nil,
+        #breakdowns
+end
+
+local function recordADSImpact(incidents, entry, prefix, vehicle, zone, damage, maxDamage, components)
+    local applied, systems, condition, stress, breakdowns, first, count
+    if type(components) == "table" and type(components.applyCollisionImpact) == "function" then
+        -- Only absence of the public method selects legacy mutation. An API
+        -- rejection or error may follow work already performed by ADS.
+        applied, systems, condition, stress, breakdowns, first, count =
+            applyPublicADSImpact(components, vehicle, zone, clamp(damage / maxDamage, 0, 1))
+    else
+        applied, systems, condition, stress = incidents:applyADSDamage(vehicle, zone, damage)
+        breakdowns, first, count = incidents:rollADSBreakdowns(vehicle, zone, entry.severityClass)
+    end
+    entry[prefix .. "Damage"] = applied
+    entry[prefix .. "Systems"] = systems
+    entry[prefix .. "ConditionDeltas"] = condition
+    entry[prefix .. "StressDeltas"] = stress
+    entry[prefix .. "Breakdowns"] = breakdowns
+    entry[prefix .. "BreakdownCount"] = count or 0
+    if first ~= nil then
+        entry[prefix .. "Breakdown"] = first.id
+        entry[prefix .. "BreakdownStage"] = first.stage
+        entry[prefix .. "BreakdownProgress"] = first.progress
+    end
+end
+
 function TI:applyADSCollisionDamage(entry, sourceRoot, targetRoot)
     -- A pedestrian impact is an accident record, not credible heavy-equipment
     -- system damage. Leave personal injury/insurance consequences to consumers.
@@ -461,22 +538,21 @@ function TI:applyADSCollisionDamage(entry, sourceRoot, targetRoot)
     if baseDamage <= 0 then return end
     local sourceMass = math.max(entry.combinationMassKg or 0, 1)
     local targetMass = entry.targetPartMassKg
+    local maxMassFactor = 2.0
     local sourceFactor, targetFactor = 1, 1
     if targetMass ~= nil and targetMass > 0 then
-        sourceFactor = clamp(targetMass/sourceMass, 0.5, 2.0)
-        targetFactor = clamp(sourceMass/targetMass, 0.5, 2.0)
+        sourceFactor = clamp(targetMass/sourceMass, 0.5, maxMassFactor)
+        targetFactor = clamp(sourceMass/targetMass, 0.5, maxMassFactor)
     end
-    entry.adsSourceDamage, entry.adsSourceSystems, entry.adsSourceConditionDeltas, entry.adsSourceStressDeltas = self:applyADSDamage(
-        sourceRoot, entry.impactLongitudinal, baseDamage*sourceFactor)
-    local sourceBreakdowns,sourceFirst,sourceCount=self:rollADSBreakdowns(sourceRoot,entry.impactLongitudinal,entry.severityClass)
-    entry.adsSourceBreakdowns,entry.adsSourceBreakdownCount=sourceBreakdowns,sourceCount
-    if sourceFirst ~= nil then entry.adsSourceBreakdown,entry.adsSourceBreakdownStage=sourceFirst.id,sourceFirst.stage; entry.adsSourceBreakdownProgress=sourceFirst.progress end
+    -- Map the existing per-side impact scale to the API's 0..1 range.
+    -- A severe impact at the maximum mass advantage defines the upper anchor.
+    local maxDamage = self.ADS_DAMAGE_BY_SEVERITY.SEVERE * maxMassFactor
+    local components = getADSModule("ADS_Components")
+    recordADSImpact(self, entry, "adsSource", sourceRoot, entry.impactLongitudinal,
+        baseDamage * sourceFactor, maxDamage, components)
     if targetRoot ~= nil and targetRoot ~= sourceRoot then
-        entry.adsTargetDamage, entry.adsTargetSystems, entry.adsTargetConditionDeltas, entry.adsTargetStressDeltas = self:applyADSDamage(
-            targetRoot, entry.targetImpactLongitudinal, baseDamage*targetFactor)
-        local targetBreakdowns,targetFirst,targetCount=self:rollADSBreakdowns(targetRoot,entry.targetImpactLongitudinal,entry.severityClass)
-        entry.adsTargetBreakdowns,entry.adsTargetBreakdownCount=targetBreakdowns,targetCount
-        if targetFirst ~= nil then entry.adsTargetBreakdown,entry.adsTargetBreakdownStage=targetFirst.id,targetFirst.stage; entry.adsTargetBreakdownProgress=targetFirst.progress end
+        recordADSImpact(self, entry, "adsTarget", targetRoot, entry.targetImpactLongitudinal,
+            baseDamage * targetFactor, maxDamage, components)
     end
     if (entry.adsSourceDamage or 0) > 0 or (entry.adsTargetDamage or 0) > 0
         or (entry.adsSourceBreakdownCount or 0) > 0 or (entry.adsTargetBreakdownCount or 0) > 0 then
@@ -607,11 +683,153 @@ function TI:scanPedestrianContacts(context)
     end
 end
 
+local exclusionsRoot = "trafficCourtesyExclusions"
+local exclusionsFilename = "/trafficCourtesyExclusions.xml"
+
+local function exclusionKey(index)
+    return string.format("%s.exclude(%d)", exclusionsRoot, index)
+end
+
+function TI:getExclusionsPath()
+    local mission = g_currentMission
+    local info = mission ~= nil and mission.missionInfo or nil
+    if info == nil or info.savegameDirectory == nil then return nil end
+    return info.savegameDirectory .. exclusionsFilename
+end
+
+local function readExclusion(xml, key)
+    local node = getXMLString(xml, key .. "#node")
+    local hierarchy = getXMLString(xml, key .. "#hierarchy")
+    if node == nil or not node:find("%S") or (hierarchy ~= nil and not hierarchy:find("%S")) then
+        return nil
+    end
+    return {node=node, hierarchy=hierarchy, label=getXMLString(xml, key .. "#label")}
+end
+
+local function readExclusions(xml)
+    local lookup, entries = {}, {}
+    local index = 0
+    while hasXMLProperty(xml, exclusionKey(index)) do
+        local entry = readExclusion(xml, exclusionKey(index))
+        if entry == nil then
+            log("Skipping invalid static exclusion %d", index + 1)
+        else
+            local rules = lookup[entry.node] or {}
+            local hierarchy = entry.hierarchy or ""
+            if not rules[hierarchy] then entries[#entries + 1] = entry end
+            rules[hierarchy] = true
+            lookup[entry.node] = rules
+        end
+        index = index + 1
+    end
+    return lookup, entries, index
+end
+
+function TI:openExclusions(path, create)
+    if fileExists(path) then
+        local xml = loadXMLFile(exclusionsRoot, path)
+        if xml ~= 0 and hasXMLProperty(xml, exclusionsRoot) then return xml end
+        if xml ~= 0 then delete(xml) end
+        log("Invalid static exclusions XML in %s", path)
+        return nil, "The exclusions XML could not be read. Correct the file and try again."
+    end
+    if not create then return nil end
+    local xml = createXMLFile(exclusionsRoot, path, exclusionsRoot)
+    if xml ~= 0 then return xml end
+    return nil, "The exclusions XML could not be created."
+end
+
+function TI:loadStaticExclusions(path)
+    local xml = self:openExclusions(path, false)
+    if xml == nil then return end
+    self.staticExclusions, self.staticExclusionEntries = readExclusions(xml)
+    delete(xml)
+end
+
+function TI:canManageExclusions()
+    local mission = g_currentMission
+    return self.loaded and g_server ~= nil and mission ~= nil
+        and (mission.missionDynamicInfo == nil or not mission.missionDynamicInfo.isMultiplayer)
+        and self:getExclusionsPath() ~= nil
+end
+
+function TI:changeStaticExclusion(entry, add)
+    if not self:canManageExclusions() then return false, "Exclusions are unavailable in this game." end
+    if g_savegameController ~= nil and g_savegameController:getIsSaving() then
+        return false, "The game is saving. Try again when it finishes."
+    end
+    local xml, errorText = self:openExclusions(self:getExclusionsPath(), add)
+    if xml == nil then return false, errorText or "That exclusion is no longer in the file." end
+
+    local lookup, entries, count = readExclusions(xml)
+    local rules = lookup[entry.node] or {}
+    local exists = rules[entry.hierarchy or ""] == true
+    if add and (exists or rules[""]) then
+        self.staticExclusions, self.staticExclusionEntries = lookup, entries
+        delete(xml)
+        return false, "This collider is already excluded."
+    end
+    if not add and not exists then
+        self.staticExclusions, self.staticExclusionEntries = lookup, entries
+        delete(xml)
+        return false, "That exclusion is no longer in the file."
+    end
+
+    if add then
+        local key = exclusionKey(count)
+        setXMLString(xml, key .. "#node", entry.node)
+        setXMLString(xml, key .. "#hierarchy", entry.hierarchy)
+        setXMLString(xml, key .. "#label", entry.label)
+    else
+        -- Work backwards so removal cannot change the indices still to examine.
+        for index = count - 1, 0, -1 do
+            local key = exclusionKey(index)
+            local rule = readExclusion(xml, key)
+            if rule ~= nil and rule.node == entry.node and rule.hierarchy == entry.hierarchy then
+                removeXMLProperty(xml, key)
+            end
+        end
+    end
+
+    lookup, entries = readExclusions(xml)
+    local updated = lookup[entry.node] or {}
+    if (updated[entry.hierarchy or ""] == true) ~= add then
+        delete(xml)
+        return false, "The exclusions XML could not be updated."
+    end
+    local saved = saveXMLFile(xml)
+    if saved then self.staticExclusions, self.staticExclusionEntries = lookup, entries end
+    delete(xml)
+    if not saved then return false, "The exclusions XML could not be saved." end
+    return true
+end
+
+function TI:copyExclusionsToNativeSave(info)
+    -- A server saving a previously single-player slot must preserve its file,
+    -- even when the manager and collision detection are disabled for hosting.
+    if not self.loaded or g_server == nil or g_currentMission == nil or info == nil
+        or info ~= g_currentMission.missionInfo or info.savegameIndex == nil
+        or info.savegameDirectory == nil then return end
+    -- The save controller may assign a temporary target directory while writing.
+    local source = info:getSavegameDirectory(info.savegameIndex)
+    local target = info.savegameDirectory
+    if source == nil or source:gsub("\\", "/"):gsub("/+$", ""):lower()
+        == target:gsub("\\", "/"):gsub("/+$", ""):lower() then return end
+    source, target = source .. exclusionsFilename, target .. exclusionsFilename
+    if fileExists(source) then
+        local copied = copyFile(source, target, true)
+        if copied == false or not fileExists(target) then log("Could not copy static exclusions to %s", target) end
+    end
+end
+
 function TI:loadSettings()
     if self.settingsLoaded then return end
     local path = self:getSavePath()
     if path == nil then return end
     self.settingsLoaded = true
+    if g_server ~= nil then
+        self:loadStaticExclusions(self:getExclusionsPath())
+    end
     if fileExists(path) then
         local xml = loadXMLFile("trafficCourtesy", path)
         if xml ~= 0 then
@@ -701,6 +919,37 @@ function TI:consoleHistory()
     return "Traffic Courtesy: recent incidents written to log.txt"
 end
 
+local function escapeXMLAttribute(value)
+    return (value:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")
+        :gsub("\t", "&#9;"):gsub("\n", "&#10;"):gsub("\r", "&#13;"))
+end
+
+local staticIncidentTypes = {
+    BUILDING=true, FENCE=true, GATE=true, WALL=true, TREE=true, STREET_FURNITURE=true, OTHER_STATIC=true
+}
+
+function TI:getIncidentExclusion(incident)
+    if type(incident) ~= "table" then return nil end
+    local node = incident.targetCollisionNodeName
+    local hierarchy = incident.targetCollisionHierarchy
+    if not staticIncidentTypes[incident.targetType] or type(node) ~= "string" or not node:find("%S")
+        or node == "<unnamed>" or type(hierarchy) ~= "string" or not hierarchy:find("%S") then return nil end
+    return {node=node, hierarchy=hierarchy, label=incident.targetName or node}
+end
+
+local function matchesStaticExclusion(self, node, hierarchy)
+    local rules = self.staticExclusions[node]
+    return rules ~= nil and (rules[""] == true or rules[hierarchy] == true)
+end
+
+-- Public read-only query for the exact collider recorded with an incident.
+function TI:isStaticIncidentExcluded(incident)
+    if not self:canManageExclusions() then return false end
+    self:loadSettings()
+    local rule = self:getIncidentExclusion(incident)
+    return rule ~= nil and matchesStaticExclusion(self, rule.node, rule.hierarchy)
+end
+
 function TI:consoleCollisionObjects()
     log("Recent collision-object diagnostics:")
     local printed=0
@@ -712,10 +961,26 @@ function TI:consoleCollisionObjects()
                 tostring(e.targetCollisionNodeId or "?"),tostring(e.targetCollisionFilterGroup or "?"),
                 e.targetMappedObjectName or "NONE",e.targetMappedObjectClass or "NONE",
                 e.targetCollisionNodePath or "UNKNOWN",e.targetCollisionHierarchy or "UNKNOWN")
+            local rule = self:getIncidentExclusion(e)
+            if rule ~= nil then
+                log('EXCLUDE %s: <exclude node="%s" hierarchy="%s" />', e.incidentId or "?",
+                    escapeXMLAttribute(rule.node), escapeXMLAttribute(rule.hierarchy))
+            end
             printed=printed+1
         end
     end
     return string.format("Traffic Courtesy: %d recent collision objects written to log.txt",printed)
+end
+
+-- Recording and matching must use exactly the same depth and name fallback.
+local function collisionNames(node)
+    local names,current={},node
+    for _=1,10 do
+        if not valid(current) then break end
+        names[#names+1]=tostring(getName(current) or "<unnamed>")
+        current=getParent(current)
+    end
+    return names
 end
 
 function TI:describeCollisionTarget(target)
@@ -726,16 +991,11 @@ function TI:describeCollisionTarget(target)
         local ok,value=pcall(I3DUtil.getNodePath,node)
         if ok then path=value end
     end
-    local names,current={},node
-    for _=1,10 do
-        if not valid(current) then break end
-        names[#names+1]=tostring(getName(current) or "<unnamed>")
-        current=getParent(current)
-    end
+    local names=collisionNames(node)
     local object=target.object
     local objectName=object ~= nil and object.getName ~= nil and object:getName() or nil
     return {
-        nodeId=node,nodeName=tostring(getName(node) or "<unnamed>"),nodePath=path,
+        nodeId=node,nodeName=names[1],nodePath=path,
         hierarchy=table.concat(names," <- "),filterGroup=getCollisionFilterGroup(node),
         mappedObjectName=objectName,mappedObjectClass=object ~= nil and (object.className or object.typeName) or nil
     }
@@ -878,12 +1138,10 @@ function TI:resolveStaticTarget(node)
     if not (has(CollisionFlag.TREE) or has(CollisionFlag.BUILDING) or has(CollisionFlag.STATIC_OBJECT)) then return nil end
     local object = self:getMappedObject(node)
     local objectName = object ~= nil and object.getName ~= nil and object:getName() or getName(node)
-    local hierarchyNames,current={},node
-    for _=1,10 do
-        if not valid(current) then break end
-        hierarchyNames[#hierarchyNames+1]=tostring(getName(current) or "")
-        current=getParent(current)
-    end
+    local hierarchyNames=collisionNames(node)
+    local nodeNameForRule = hierarchyNames[1]
+    if self.staticExclusions[nodeNameForRule] ~= nil
+        and matchesStaticExclusion(self, nodeNameForRule, table.concat(hierarchyNames, " <- ")) then return nil end
     local combined = string.lower(table.concat(hierarchyNames," ") .. " " .. tostring(objectName or ""))
     for _,namePart in ipairs(self.IGNORED_STATIC_NAME_PARTS) do
         if string.find(combined,namePart,1,true) ~= nil then return nil end
