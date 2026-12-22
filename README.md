@@ -2,7 +2,7 @@
 
 [Illustrated player guide](docs/Traffic-Courtesy-Player-Guide.pdf) · [Derwen Modding downloads](https://github.com/MX5Marc/Derwen-Modding-Downloads/releases)
 
-**Farming Simulator 25 · PC · Single-player**
+**Mod for Farming Simulator** · FS25 · PC · Single-player
 
 Meet an oncoming car on a narrow lane and the driver will slow down, pull over to their left and move back once you and your trailer are clear. Traffic Courtesy works on roads where both directions share one traffic route. A road can look narrow but still use separate routes in the map.
 
@@ -26,7 +26,11 @@ Download **`FS25_DM_TrafficCourtesy.zip`** from **Assets**. Keep it zipped in `D
 
 The illustrated **`Traffic-Courtesy-Player-Guide.pdf`** is a separate download. You only need the mod ZIP in your mods folder.
 
-*Derwen Modding*
+### Use and sharing
+
+You can play, make private edits and share gameplay videos. Multiplayer use is welcome where supported. Please share the official download link. Get written permission before redistributing files, publishing edits, bundling the mod with a map or reusing scripts or assets. Third-party rights remain in place.
+
+Read the [Derwen Modding Licence v1.0](LICENSE.txt) or see the end of `modDesc.xml` in the ZIP.
 
 ## Source and packaging
 
@@ -40,7 +44,7 @@ The release ZIP uses fixed timestamps and compression. A Git export can have a d
 
 | Download | SHA-256 |
 | --- | --- |
-| `FS25_DM_TrafficCourtesy.zip` | `82c97150c80ce54b2bd340c39acdc8ed5f5fca21b4eacac3ec4fa0184446c460` |
-| `Traffic-Courtesy-Player-Guide.pdf` | `2c697328a08642b116b4088218ae890e8d7eb0da1c4af592d2d3dcb56fbb289c` |
+| `FS25_DM_TrafficCourtesy.zip` | `b14019b57dd109f3b5a48e0815d85b88dd2341da03cf3173c9857706014e6b33` |
+| `Traffic-Courtesy-Player-Guide.pdf` | `093011ecb7f4dbbf07e5b41ca2adc713c02d7516e1c31c9b740eb53d6d36e1fc` |
 
 See [incident behaviour and offline tests](README_TrafficIncidents.txt) for the optional damage and insurance integrations.

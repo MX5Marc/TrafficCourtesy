@@ -8,21 +8,27 @@
         <fr>Traffic Courtesy</fr>
     </title>
     <description>
-        <en><![CDATA[On narrow lanes where traffic shares a single route, oncoming drivers slow down and pull to their left to let you pass. They move back once you are clear. You can also tap your horn twice or hold it for 1.5 seconds to ask a nearby driver to give you room.
+        <en><![CDATA[Mod for Farming Simulator  |  Derwen Modding Licence v1.0 (modDesc.xml)
+
+On narrow lanes where traffic shares a single route, oncoming drivers slow down and pull to their left to let you pass. They move back once you are clear. You can also tap your horn twice or hold it for 1.5 seconds to ask a nearby driver to give you room.
 
 Accident recording starts switched off. Choose a Minimum Accident Speed in Game Settings to turn it on for this save. Use Manage collision exclusions to ignore a roadside object that keeps triggering false reports.
 
 Single-player only. Welsh Fencing & Stone Walls, Advanced Damage System and Realistic Farm Administration are optional. They can use recorded impacts for boundary damage, vehicle damage and insurance respectively.
 
 With Welsh Fencing & Stone Walls, a single impact across adjoining panels or posts creates one accident record. The report distinguishes stone walls from timber fences.]]></en>
-        <de><![CDATA[Auf schmalen Straßen mit einer gemeinsamen Fahrspur bremst der Gegenverkehr ab und weicht nach links aus. Sobald du vorbeigefahren bist, scheren die Fahrzeuge wieder ein. Mit zwei kurzen Hupsignalen oder einem 1,5 Sekunden langen Hupsignal kannst du einen Fahrer in der Nähe bitten, Platz zu machen.
+        <de><![CDATA[Mod for Farming Simulator  |  Derwen Modding Licence v1.0 (modDesc.xml)
+
+Auf schmalen Straßen mit einer gemeinsamen Fahrspur bremst der Gegenverkehr ab und weicht nach links aus. Sobald du vorbeigefahren bist, scheren die Fahrzeuge wieder ein. Mit zwei kurzen Hupsignalen oder einem 1,5 Sekunden langen Hupsignal kannst du einen Fahrer in der Nähe bitten, Platz zu machen.
 
 Die Unfallerfassung ist zunächst ausgeschaltet. Wähle in den Spieleinstellungen unter „Minimum Accident Speed“ eine Mindestgeschwindigkeit für diesen Spielstand. Über „Manage collision exclusions“ kannst du Objekte am Straßenrand ausschließen, die Fehlmeldungen auslösen.
 
 Nur für Einzelspieler. Die optionalen Mods Welsh Fencing & Stone Walls, Advanced Damage System und Realistic Farm Administration nutzen Unfalldaten für Schäden an Zäunen und Mauern, Fahrzeugschäden und Versicherungsfälle.
 
 Mit Welsh Fencing & Stone Walls wird ein Aufprall auf mehrere benachbarte Zaunfelder, Pfosten oder Mauerabschnitte nur einmal erfasst. Im Unfallbericht wird zwischen Steinmauern und Holzzäunen unterschieden.]]></de>
-        <fr><![CDATA[Sur les chemins étroits où les véhicules partagent une seule voie, les conducteurs qui arrivent en face ralentissent et se déportent sur leur gauche pour vous laisser passer. Ils reprennent leur place après votre passage. Pour demander à un conducteur proche de vous faire de la place, klaxonnez deux fois brièvement ou maintenez le klaxon pendant 1,5 seconde.
+        <fr><![CDATA[Mod for Farming Simulator  |  Derwen Modding Licence v1.0 (modDesc.xml)
+
+Sur les chemins étroits où les véhicules partagent une seule voie, les conducteurs qui arrivent en face ralentissent et se déportent sur leur gauche pour vous laisser passer. Ils reprennent leur place après votre passage. Pour demander à un conducteur proche de vous faire de la place, klaxonnez deux fois brièvement ou maintenez le klaxon pendant 1,5 seconde.
 
 L’enregistrement des accidents est désactivé par défaut. Choisissez une vitesse minimale sous « Minimum Accident Speed » dans les paramètres du jeu pour l’activer dans cette sauvegarde. Utilisez « Manage collision exclusions » pour ignorer un objet en bord de route qui provoque de fausses alertes.
 
@@ -37,4 +43,56 @@ Avec Welsh Fencing & Stone Walls, un choc contre plusieurs sections ou poteaux a
         <sourceFile filename="scripts/TrafficIncidents.lua"/>
         <sourceFile filename="scripts/TrafficIncidentSettings.lua"/>
     </extraSourceFiles>
+<!--
+Derwen Modding Licence v1.0
+Mod for Farming Simulator
+
+Copyright (c) Derwen Modding. All rights reserved except as set out below.
+
+Scope
+This licence covers only original material that Derwen Modding has the
+right to license in this mod and its accompanying documentation. It gives
+you a free, non-exclusive licence for the uses below.
+
+What you may do
+- Install and play the mod in Farming Simulator, keep backups and make
+  private edits for your own use.
+- Use the mod in multiplayer where supported, including putting a copy
+  on a server to run the game. Ask players to download their own copies
+  from an official source. This does not authorise a download mirror.
+- Share screenshots, streams, reviews and videos of your gameplay,
+  subject to the applicable GIANTS terms.
+- Link to the official download. A map may list the mod as a separate
+  dependency that players obtain themselves.
+
+What needs prior written permission from Derwen Modding
+- Sharing, distributing, re-uploading or mirroring the mod or its files,
+  even free of charge. This includes repacks, mod packs and server
+  download bundles.
+- Sharing or publishing edited versions, ports, translations, conversions
+  or derivatives. Permission for private edits does not cover sharing them.
+- Including any part of the mod in a map or another project, or extracting,
+  copying or reusing its scripts, code, models, textures, sounds, artwork,
+  configuration or documentation for that purpose.
+- Removing or obscuring credits, copyright notices or this licence.
+  Do not claim someone else's work as your own.
+
+Keep the mod free. Selling the mod, charging for access or otherwise
+exploiting it commercially requires prior written permission from Derwen
+Modding and all other necessary permissions, including those of GIANTS.
+
+Rights that remain in place
+This is an independent mod by Derwen Modding. GIANTS Software retains
+its rights in Farming Simulator. Other creators retain their rights in
+their contributions. Their separate licences, credits and permissions
+continue to apply. This licence does not limit any rights already granted
+to GIANTS, distribution platforms or others. It does not override GIANTS'
+terms, restrict independent work on similar ideas or limit rights and
+exceptions that applicable law does not allow us to exclude.
+
+For permission, contact Derwen Modding through an official mod page.
+Identify the mod, version, files and intended use. Credit alone does
+not replace permission.
+https://derwen-modding.itch.io/
+-->
 </modDesc>

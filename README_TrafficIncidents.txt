@@ -325,3 +325,6 @@ as the first argument to test_ads_collision.lua. The default uses simulated
 records. The tests include intentional provider failures. Check the final
 pass message and process exit code. The game still needs to verify the native
 settings row, keyboard and gamepad focus, collision geometry and save reload.
+
+Mod for Farming Simulator
+Derwen Modding Licence v1.0 applies to original Derwen material. See LICENSE.txt.
