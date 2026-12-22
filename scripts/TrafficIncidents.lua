@@ -1203,8 +1203,17 @@ local function welshPanel(target)
     if type(parent) ~= "table" then return nil end
     local path = tostring(parent.configFileName or fence.xmlFilename or ""):lower():gsub("\\", "/")
     local catalogue = welshCatalogues[path:match("([^/]+)$")]
-    if not catalogue or (parent.customEnvironment ~= "FS25_WelshFencing"
-        and not ("/"..path):match("/fs25_welshfencing/[^/]+$")) then return nil end
+    if not catalogue then return nil end
+    -- Placeable:setFilename supplies the owning mod. Only fall back to the
+    -- two known catalogue locations when no environment was supplied.
+    local owner = parent.customEnvironment
+    if owner == nil or owner == "" then
+        local absolute = "/"..path
+        if not absolute:match("/fs25_dm_welshfencing/objects/fences/[^/]+$")
+            and not absolute:match("/fs25_welshfencing/[^/]+$") then return nil end
+    elseif owner ~= "FS25_DM_WelshFencing" and owner ~= "FS25_WelshFencing" then
+        return nil
+    end
     if type(parent.getFence) ~= "function" or parent:getFence() ~= fence then return nil end
     local segment = fence:getSegmentFromNode(target.node)
     if not segment or segment.fence ~= fence then return nil end

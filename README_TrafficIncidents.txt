@@ -7,6 +7,10 @@ selected physical part for the fencing and insurance mods. After pulling
 clear, a later strike can cause fresh damage. Existing incident history
 is unchanged. Welsh Fencing remains optional.
 
+The scanner recognises the original FS25_WelshFencing catalogue and the
+FS25_DM_WelshFencing release under objects/fences/. Only enable one Welsh
+package per save. A different owning mod takes precedence over a similar path.
+
 0.1.7.20 caches the discovered TrafficSystemVehicles roots for two seconds and
 their direct vehicle nodes for 750 ms. Courtesy and 100 ms incident scans still
 read current world positions, but no longer enumerate the entire scene root,

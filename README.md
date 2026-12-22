@@ -16,7 +16,7 @@ Accident recording starts **Off**. In **Game Settings**, try **Minimum Accident 
 
 Three other mods can use recorded impacts. Each is optional.
 
-- **Welsh Fencing & Stone Walls** can show damage where you hit a boundary on your land. A single strike across adjoining sections produces one report. Stone walls and timber fences are identified separately.
+- **Welsh Fencing & Stone Walls** (`FS25_DM_WelshFencing.zip`) can show damage where you hit a boundary on your land. A single strike across adjoining sections produces one report. Stone walls and timber fences are identified separately.
 - **Advanced Damage System** can apply component damage to compatible vehicles.
 - **Realistic Farm Administration** can record incidents for insurance. Your policy determines cover.
 
@@ -40,7 +40,7 @@ The release ZIP uses fixed timestamps and compression. A Git export can have a d
 
 | Download | SHA-256 |
 | --- | --- |
-| `FS25_DM_TrafficCourtesy.zip` | `c28e499b39ceef39f1d9d58a92890e46a856c8813f092546d6cd2b0b2485fdcb` |
+| `FS25_DM_TrafficCourtesy.zip` | `82c97150c80ce54b2bd340c39acdc8ed5f5fca21b4eacac3ec4fa0184446c460` |
 | `Traffic-Courtesy-Player-Guide.pdf` | `2c697328a08642b116b4088218ae890e8d7eb0da1c4af592d2d3dcb56fbb289c` |
 
 See [incident behaviour and offline tests](README_TrafficIncidents.txt) for the optional damage and insurance integrations.

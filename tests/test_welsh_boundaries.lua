@@ -69,6 +69,45 @@ local function reset()
     ti:setMinimumSpeed(5)
     scan(0)
 end
+-- Exercise both releases, with GIANTS' normal placeable identity and
+-- with just the config path available. A pole and its rails share a hit.
+for _,layout in ipairs({
+    {name="FS25_WelshFencing",dir=""},
+    {name="FS25_DM_WelshFencing",dir="objects/fences/"}
+}) do
+    for _,source in ipairs({"owner","config","xml"}) do
+        for file,kind in pairs({["cleanWall.xml"]="WALL",["timber.xml"]="FENCE"}) do
+            reset()
+            local f=boundary(layout.dir..file,layout.name)
+            if source=="owner" then
+                f.parentObject.customEnvironment=layout.name
+            elseif source=="xml" then
+                f.xmlFilename=f.parentObject.configFileName:upper():gsub("/","\\")
+                f.parentObject.configFileName=nil
+            end
+            local span=kind=="WALL" and 3 or 1.8
+            local x=shape(f,0,span)
+            local y=shape(f,span,2*span)
+            local z=shape(f,2*span,3*span,nil,true)
+            scan(3,{x,z,y,x},2,{y,z})
+            assert(damage==1 and ti.history[1].targetType==kind,layout.name.." "..source.." "..file)
+        end
+    end
+end
+for _,case in ipairs({
+    {"FS25_DM_WelshFencingExtra","objects/fences/cleanWall.xml"},
+    {"FS25_DM_WelshFencing","objects/other/cleanWall.xml"},
+    {"FS25_Other","objects/fences/timber.xml"},
+    {"FS25_DM_WelshFencing","objects/fences/cleanWall.xml","FS25_Other"},
+    {"FS25_Other","cleanWall.xml","FS25_DM_WelshFencingExtra"}
+}) do
+    reset()
+    local f=boundary(case[2],case[1])
+    f.parentObject.customEnvironment=case[3]
+    f.parentObject.getFence=function() error("unrelated catalogue") end
+    scan(3,{shape(f,0,3),shape(f,3,6)})
+    assert(damage==2 and ti.history[1].targetType~="WALL")
+end
 local wall,timber=boundary("cleanWall.xml"),boundary("timber.xml")
 local a,b,c=shape(wall,0,3),shape(wall,3,6),shape(wall,6,9)
 local rail,post=shape(timber,0,1.8),shape(timber,1.8,3.6,"WEATHERED",true)
