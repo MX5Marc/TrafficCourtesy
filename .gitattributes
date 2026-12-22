@@ -1,0 +1,16 @@
+# Preserve the checked, game-facing bytes on every platform.
+* text=auto eol=lf
+*.dds binary
+*.pdf binary
+*.md text eol=lf
+*.xml text eol=lf
+*.lua text eol=lf
+/scripts/*.lua text eol=crlf
+
+# Keep source documentation and checks out of game archives.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/README.md export-ignore
+/docs export-ignore
+/tests export-ignore
+/README_TrafficIncidents.txt export-ignore

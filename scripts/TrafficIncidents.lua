@@ -3,7 +3,7 @@
 -- Overlap queries identify vehicle-level regions, not actual PhysX contacts.
 DerwenTrafficIncidents = {}
 local TI = DerwenTrafficIncidents
-TI.VERSION = "0.1.7.23"
+TI.VERSION = "1.0.0.0"
 TI.API_VERSION = 1
 TI.incidentListeners = TI.incidentListeners or {}
 TI.SAMPLE_MS = 100
@@ -97,6 +97,8 @@ function TI:resetTracking()
     self.motion = {}
     self.contacts = {}
     self.recentTargetIncidents = {}
+    self.boundaryByVehicle = setmetatable({}, {__mode="k"})
+    self.boundary = nil
     self.elapsed = 0
     self.context = nil
     self.activeRoot = nil
@@ -1183,6 +1185,40 @@ function TI:resolveStaticTarget(node)
     return {node=node,key=key,object=object,targetType=targetType,isStatic=true,objectName=displayName}
 end
 
+-- Both Welsh catalogues use GIANTS FenceSegment, even for stone. Resolve
+-- each new overlap once, including slow contacts that can continue a strike.
+-- A fence root is shared by many, potentially disconnected, runs.
+local welshCatalogues = {
+    ["cleanwall.xml"] = {kind="WALL", label="Welsh stone wall", terminal="BREACHED",
+        ids={SEGMENT=true, WEATHERED=true, DIPPED=true, CRUMBLING=true, BROKEN=true, BREACHED=true}},
+    ["timber.xml"] = {kind="FENCE", label="Welsh timber fence", terminal="BROKEN",
+        ids={SEGMENT=true, WEATHERED=true, PATCHED=true, FAILING=true, BROKEN=true}}
+}
+
+local function welshPanel(target)
+    local fence = target.object
+    if not target.isStatic or type(fence) ~= "table" or not fence.root
+        or type(fence.getSegmentFromNode) ~= "function" then return nil end
+    local parent = fence.parentObject
+    if type(parent) ~= "table" then return nil end
+    local path = tostring(parent.configFileName or fence.xmlFilename or ""):lower():gsub("\\", "/")
+    local catalogue = welshCatalogues[path:match("([^/]+)$")]
+    if not catalogue or (parent.customEnvironment ~= "FS25_WelshFencing"
+        and not ("/"..path):match("/fs25_welshfencing/[^/]+$")) then return nil end
+    if type(parent.getFence) ~= "function" or parent:getFence() ~= fence then return nil end
+    local segment = fence:getSegmentFromNode(target.node)
+    if not segment or segment.fence ~= fence then return nil end
+    local template = segment:getId()
+    if not catalogue.ids[template] then return nil end
+    local panel,index = segment:getDeletablePanelFromNode(target.node)
+    if not panel then return nil end
+    local ax,ay,az,bx,by,bz = segment:getSegmentPartStartEnd(panel)
+    if not ax or not ay or not az or not bx or not by or not bz then return nil end
+    return {root=fence.root, ax=ax,ay=ay,az=az, bx=bx,by=by,bz=bz, catalogue=catalogue,
+        terminal=template==catalogue.terminal, direct=segment:getSegmentPartFromNode(target.node)==panel,
+        segment=segment.id, index=index}
+end
+
 function TI:onOverlap(hitNode)
     local context = self.context
     if context == nil then return true end
@@ -1195,10 +1231,14 @@ function TI:onOverlap(hitNode)
             sourceNode=context.node,targetNode=object.node,targetKey=object.key}
         local recent = self.recentTargetIncidents[object.key]
         if recent ~= nil and self.clock-recent < self.SAME_INCIDENT_GUARD_MS then pair.accepted=true end
+        pair.span = welshPanel(object)
         self.contacts[pairId] = pair
     end
     pair.lastSeen = self.clock
-    if pair.accepted then return true end
+    if pair.accepted then
+        if pair.span then self.boundary.spans[pair.span] = self.clock end
+        return true
+    end
     local source, target = context.motion, self.motion[object.node]
     local approach
     if object.isStatic and source ~= nil and source.valid then
@@ -1343,6 +1383,61 @@ function TI:record(candidate)
     end
 end
 
+local function sameEnd(x,y,z,u,v,w)
+    local dx,dy,dz=x-u,y-v,z-w
+    return dx*dx+dy*dy+dz*dz < 0.02*0.02
+end
+
+local function joined(a,b)
+    return a.root==b.root and (sameEnd(a.ax,a.ay,a.az,b.ax,b.ay,b.az)
+        or sameEnd(a.ax,a.ay,a.az,b.bx,b.by,b.bz) or sameEnd(a.bx,a.by,a.bz,b.ax,b.ay,b.az)
+        or sameEnd(a.bx,a.by,a.bz,b.bx,b.by,b.bz))
+end
+
+-- A whole candidate wins, including its actual collider for exclusions,
+-- damage, ownership and the Welsh listener. Overlap callback order varies.
+local function preferContact(a,b)
+    if not a then return false end
+    if not b then return true end
+    if a.span.terminal~=b.span.terminal then return not a.span.terminal end
+    if a.approach.closing~=b.approach.closing then return a.approach.closing>b.approach.closing end
+    if a.span.direct~=b.span.direct then return a.span.direct end
+    if a.span.segment~=b.span.segment then return a.span.segment<b.span.segment end
+    if a.span.index~=b.span.index then return a.span.index<b.span.index end
+    if a.target.node~=b.target.node then return a.target.node<b.target.node end
+    return a.context.node<b.context.node
+end
+
+local function addBoundaryContact(self, groups, pair)
+    local span, candidate = pair.span, pair.candidate
+    if candidate then
+        candidate.span = span
+        candidate.target.targetType = span.catalogue.kind
+        candidate.target.objectName = span.catalogue.label
+    end
+    local group = {members={pair}, winner=candidate}
+    for previous,seen in pairs(self.boundary.spans) do
+        -- Time on foot or in a different tractor is not observed clearance.
+        -- Only an overlap when this combination resumes extends a held hit.
+        if (seen==self.boundary.lastScan or self.clock-seen<self.SAME_INCIDENT_GUARD_MS)
+            and joined(span,previous) then group.reported=true break end
+    end
+    -- A middle panel can arrive last and join two previously separate sets.
+    for i=#groups,1,-1 do
+        local other=groups[i]
+        for _,member in ipairs(other.members) do
+            if joined(span,member.span) then
+                for _,v in ipairs(other.members) do group.members[#group.members+1]=v end
+                if preferContact(other.winner,group.winner) then group.winner=other.winner end
+                group.reported=group.reported or other.reported
+                table.remove(groups,i)
+                break
+            end
+        end
+    end
+    groups[#groups+1]=group
+end
+
 function TI:scan()
     local controlled = DerwenTrafficCourtesy:getLocalVehicle()
     if controlled == nil then
@@ -1354,6 +1449,8 @@ function TI:scan()
     if root ~= self.activeRoot then
         self.motion = {}
         self.contacts = {}
+        self.boundary = self.boundaryByVehicle[root] or {spans={}}
+        self.boundaryByVehicle[root] = self.boundary
         self.activeRoot = root
     end
     local parts = root.getChildVehicles ~= nil and root:getChildVehicles() or {root}
@@ -1399,8 +1496,13 @@ function TI:scan()
         end
     end
     self.context = nil
+    local groups
     for _, pair in pairs(self.contacts) do
-        if pair.candidate ~= nil and not pair.accepted then
+        if pair.span and pair.lastSeen == self.clock and not pair.accepted then
+            groups = groups or {}
+            addBoundaryContact(self, groups, pair)
+            pair.candidate = nil
+        elseif pair.candidate ~= nil and not pair.accepted then
             pair.accepted = true
             local lastAccepted = self.recentTargetIncidents[pair.targetKey]
             if lastAccepted == nil or self.clock-lastAccepted >= self.SAME_INCIDENT_GUARD_MS then
@@ -1409,6 +1511,23 @@ function TI:scan()
             end
             pair.candidate = nil
         end
+    end
+    if groups then
+        for _,group in ipairs(groups) do
+            -- Slow overlaps can carry an existing latch across a join, but
+            -- cannot start an incident or prevent a later qualifying hit.
+            if group.reported or group.winner then
+                for _,member in ipairs(group.members) do
+                    member.accepted = true
+                    self.boundary.spans[member.span] = self.clock
+                end
+                if not group.reported then self:record(group.winner) end
+            end
+        end
+    end
+    self.boundary.lastScan = self.clock
+    for span,lastSeen in pairs(self.boundary.spans) do
+        if self.clock-lastSeen >= self.SAME_INCIDENT_GUARD_MS then self.boundary.spans[span]=nil end
     end
     for node, state in pairs(self.motion) do
         if not valid(node) or self.clock-state.time > 1000 then self.motion[node] = nil end

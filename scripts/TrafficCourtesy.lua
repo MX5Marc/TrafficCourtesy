@@ -2,7 +2,7 @@ DerwenTrafficCourtesy = {}
 
 local TC = DerwenTrafficCourtesy
 TC.MOD_NAME = g_currentModName or "FS25_DM_TrafficCourtesy"
-TC.VERSION = "0.1.7.23"
+TC.VERSION = "1.0.0.0"
 TC.DEFAULT_OFFSET = 1.25
 TC.DEFAULT_LOOK_AHEAD = 100.0
 TC.DEFAULT_TRIGGER_DISTANCE = 35.0

@@ -1,4 +1,11 @@
-Traffic Courtesy 0.1.7.20 - collision incidents and ADS integration
+Traffic Courtesy 1.0.0.0 - collision incidents and ADS integration
+
+1.0.0.0 recognises the stone sections in Welsh Fencing & Stone Walls as
+walls. A single strike across joined panels or posts produces one accident
+record and one vehicle damage assessment. The collision report retains the
+selected physical part for the fencing and insurance mods. After pulling
+clear, a later strike can cause fresh damage. Existing incident history
+is unchanged. Welsh Fencing remains optional.
 
 0.1.7.20 caches the discovered TrafficSystemVehicles roots for two seconds and
 their direct vehicle nodes for 750 ms. Courtesy and 100 ms incident scans still
@@ -308,6 +315,7 @@ Development checks
 From the Traffic Courtesy repository run these with Lua 5.4 or Lua 5.1.
     lua tests/test_static_exclusions.lua
     lua tests/test_ads_collision.lua
+    lua tests/test_welsh_boundaries.lua
 For the provider check pass the local trusted ADS 0.13.1.0 source directory
 as the first argument to test_ads_collision.lua. The default uses simulated
 records. The tests include intentional provider failures. Check the final

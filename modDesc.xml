@@ -1,20 +1,37 @@
-<?xml version="1.0" encoding="utf-8" standalone="no" ?>
-<modDesc descVersion="111">
+<?xml version="1.0" encoding="utf-8"?>
+<modDesc descVersion="116">
     <author>Derwen Modding</author>
-    <version>0.1.7.23</version>
-
+    <version>1.0.0.0</version>
     <title>
         <en>Traffic Courtesy</en>
+        <de>Traffic Courtesy</de>
+        <fr>Traffic Courtesy</fr>
     </title>
-
     <description>
-        <en><![CDATA[Improves AI traffic behaviour on shared single-track traffic splines. Oncoming traffic slows and pulls toward its own left side, then returns after the player has passed. Visuals and traffic collision geometry move together.
+        <en><![CDATA[On narrow lanes where traffic shares a single route, oncoming drivers slow down and pull to their left to let you pass. They move back once you are clear. You can also tap your horn twice or hold it for 1.5 seconds to ask a nearby driver to give you room.
 
-Optional accident records: choose a Minimum Accident Speed in Game Settings. Contacts below the selected signed closing speed are ignored; Off disables records. The setting is saved with your game. Records impacts involving your driven vehicle/implements and NPC traffic, parked vehicles, AI-operated vehicles, trailers and implements. Own attached equipment is excluded. Compatible ADS vehicles receive component damage and optional collision faults; ADS owns repairs and persistence. No wrecks or direct charges. Single-player only.]]></en>
+Accident recording starts switched off. Choose a Minimum Accident Speed in Game Settings to turn it on for this save. Use Manage collision exclusions to ignore a roadside object that keeps triggering false reports.
+
+Single-player only. Welsh Fencing & Stone Walls, Advanced Damage System and Realistic Farm Administration are optional. They can use recorded impacts for boundary damage, vehicle damage and insurance respectively.
+
+With Welsh Fencing & Stone Walls, a single impact across adjoining panels or posts creates one accident record. The report distinguishes stone walls from timber fences.]]></en>
+        <de><![CDATA[Auf schmalen Straßen mit einer gemeinsamen Fahrspur bremst der Gegenverkehr ab und weicht nach links aus. Sobald du vorbeigefahren bist, scheren die Fahrzeuge wieder ein. Mit zwei kurzen Hupsignalen oder einem 1,5 Sekunden langen Hupsignal kannst du einen Fahrer in der Nähe bitten, Platz zu machen.
+
+Die Unfallerfassung ist zunächst ausgeschaltet. Wähle in den Spieleinstellungen unter „Minimum Accident Speed“ eine Mindestgeschwindigkeit für diesen Spielstand. Über „Manage collision exclusions“ kannst du Objekte am Straßenrand ausschließen, die Fehlmeldungen auslösen.
+
+Nur für Einzelspieler. Die optionalen Mods Welsh Fencing & Stone Walls, Advanced Damage System und Realistic Farm Administration nutzen Unfalldaten für Schäden an Zäunen und Mauern, Fahrzeugschäden und Versicherungsfälle.
+
+Mit Welsh Fencing & Stone Walls wird ein Aufprall auf mehrere benachbarte Zaunfelder, Pfosten oder Mauerabschnitte nur einmal erfasst. Im Unfallbericht wird zwischen Steinmauern und Holzzäunen unterschieden.]]></de>
+        <fr><![CDATA[Sur les chemins étroits où les véhicules partagent une seule voie, les conducteurs qui arrivent en face ralentissent et se déportent sur leur gauche pour vous laisser passer. Ils reprennent leur place après votre passage. Pour demander à un conducteur proche de vous faire de la place, klaxonnez deux fois brièvement ou maintenez le klaxon pendant 1,5 seconde.
+
+L’enregistrement des accidents est désactivé par défaut. Choisissez une vitesse minimale sous « Minimum Accident Speed » dans les paramètres du jeu pour l’activer dans cette sauvegarde. Utilisez « Manage collision exclusions » pour ignorer un objet en bord de route qui provoque de fausses alertes.
+
+Jeu solo uniquement. Les mods facultatifs Welsh Fencing & Stone Walls, Advanced Damage System et Realistic Farm Administration utilisent les accidents enregistrés pour gérer respectivement les dégâts aux clôtures et aux murs, les dommages aux véhicules et les dossiers d’assurance.
+
+Avec Welsh Fencing & Stone Walls, un choc contre plusieurs sections ou poteaux adjacents génère un seul rapport d’accident. Le rapport distingue les murs en pierre des clôtures en bois.]]></fr>
     </description>
     <iconFilename>icon_trafficCourtesy.dds</iconFilename>
     <multiplayer supported="false"/>
-
     <extraSourceFiles>
         <sourceFile filename="scripts/TrafficCourtesy.lua"/>
         <sourceFile filename="scripts/TrafficIncidents.lua"/>
